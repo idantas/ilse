@@ -1,6 +1,6 @@
 {
   "name": "ilse-design",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "The designer's eye inside the code agent: point at what's wrong in your running app, or adjust it like in Figma — your own coding agent changes the code.",
   "keywords": [
     "design",
@@ -86,8 +86,7 @@
     "chalk": "^5.3.0",
     "commander": "^12.1.0",
     "dotenv": "^17.4.0",
-    "glob": "^11.0.0",
-    "openai": "^4.77.0",
+    "glob": "^13.0.7",
     "ws": "^8.20.0",
     "zod": "^3.25.0"
   },
