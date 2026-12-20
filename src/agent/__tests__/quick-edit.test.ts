@@ -3,6 +3,8 @@ import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { quickBlocker, buildQuickPrompt, QUICK_SCHEMA } from '../quick-edit.js';
+import { saveDesignSkill } from '../../config/design-skill.js';
+import { execFileSync } from 'node:child_process';
 import { locateSource, clearLocateCache } from '../../context/locate.js';
 import type { Annotation } from '../../types.js';
 
@@ -28,6 +30,19 @@ function setup(): { cwd: string; ann: (extra?: Partial<Annotation>) => Annotatio
 }
 
 describe('quick path', () => {
+  it("with a design skill picked, words go to the agent (no tools here); panel values stay quick", () => {
+    const { cwd, ann } = setup();
+    execFileSync('git', ['init', '-q'], { cwd });
+    mkdirSync(join(cwd, '.claude/skills/ds'), { recursive: true });
+    writeFileSync(join(cwd, '.claude/skills/ds/SKILL.md'), '---\nname: ds-aplicar\n---\n');
+    expect(quickBlocker(ann(), cwd, {})).toBeNull();
+    saveDesignSkill(cwd, 'ds-aplicar');
+    expect(quickBlocker(ann(), cwd, {})).toBe('skill do design system');
+    const panel = ann({ designerNote: undefined, note: 'padding: 16px → 24px', styleData: { selector: 'div', changes: [{ property: 'padding', from: '16px', to: '24px' }] } } as Partial<Annotation>);
+    expect(quickBlocker(panel, cwd, {})).toBeNull();
+  });
+
+
   it('takes located class changes, leaves the rest to the agent', () => {
     const { cwd, ann } = setup();
     expect(quickBlocker(ann(), cwd, {})).toBeNull();

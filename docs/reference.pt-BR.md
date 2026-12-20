@@ -76,7 +76,7 @@ Na primeira vez, a Ilse pergunta como entregar as anotações ao seu agente:
 - **Hover (painel de propriedades):** quando o elemento selecionado muda no hover (estilos `:hover`, ou um card ou dica que abre), **Ativar hover** deixa ele como se o mouse estivesse em cima. Dá pra levar o mouse até o card e selecioná-lo; o hover fica até **Desativar**, ou até não ter nada selecionado.
 - **Ocultar marcadores:** esconde os pontos das anotações na página.
 - **Limpar anotações:** apaga todas (clique duas vezes para confirmar).
-- **Configurações:** estado da conexão e das anotações, a conta do Claude em uso, **Design System** (cole um `tokens.json` do W3C quando a Ilse não acha seus tokens), **Snap to grid**, **Sons** (um quando um ajuste é aplicado, outro quando algo precisa de você: erro, pergunta, login; ligados por padrão), **Conectar agente** (MCP), **Logs**, **Memória do projeto** ([o que mostra](how-it-works.pt-BR.md#memória-do-projeto)), **Atalhos de teclado** e **Idioma** (inglês / português, detectado automaticamente).
+- **Configurações:** estado da conexão e das anotações, a conta do Claude em uso, **Design System** (cole um `tokens.json` do W3C quando a Ilse não acha seus tokens), **Snap to grid**, **Sons** (um quando um ajuste é aplicado, outro quando algo precisa de você: erro, pergunta, login; ligados por padrão), **Skill do design system** (a skill do seu time para aplicar o design system, de `.claude/skills` no projeto ou `~/.claude/skills`: toda nota pede ao agente que a use; notas com texto passam a ir para o agente completo, valores do painel continuam no caminho rápido; scripts da skill não rodam, porque o agente da Ilse não usa terminal; a escolha fica em `.git/ilse/state.json`), **Conectar agente** (MCP), **Logs**, **Memória do projeto** ([o que mostra](how-it-works.pt-BR.md#memória-do-projeto)), **Atalhos de teclado** e **Idioma** (inglês / português, detectado automaticamente).
 
 ### Atalhos de teclado
 
@@ -127,6 +127,7 @@ Isso supõe a instalação global. Sem ela, use `npx ilse-design@latest` no luga
 | `ILSE_QUICK=0` | Sem o degrau rápido |
 | `ILSE_HISTORY=0` | Sem o histórico da Ilse no prompt |
 | `ILSE_CHECK=off` | Sem as checagens do projeto depois de uma mudança; `types` roda só o typecheck |
+| `ILSE_SCREENSHOT=0` | O agente não confere o próprio trabalho na tela (sem `ilse_screenshot`) |
 | `ILSE_COMPONENT_CARD=0` | Sem a ficha do componente |
 | `ILSE_RESUME=1` | Retoma a sessão do agente entre lotes |
 | `ILSE_UNDO_SAVE=0` | Histórico de desfazer só em memória (some quando o `ilse` para) |
@@ -167,11 +168,12 @@ Ele nunca registra o texto da nota, prompts, código nem caminhos de arquivo.
 
 `ilse login` mostra um código e abre o site da Ilse; confirme lá e o Pro liga na próxima vez que a Ilse rodar. Nada de chave pra copiar. Se a sua conta tem o Pro e ele ainda não está na máquina, o `ilse login` instala na hora. Entrar pela barra (Configurações → Contas → Ilse Pro) faz o mesmo. Sem a Ilse instalada global, rode `npx ilse-design@latest login`.
 
-`ilse upgrade` instala ou atualiza o Pro: baixa com o acesso desta máquina, confere que foi assinado pela Ilse (pacote que não passa não é instalado) e coloca em `~/.ilse/pro/<versão>/`, com `~/.ilse/pro/current` apontando pra ele. As versões anteriores ficam lá. Um Pro lançado depois do fim das atualizações da sua licença não é instalado, nem liga.
+`ilse upgrade` instala ou atualiza o Pro: baixa com o acesso desta máquina, confere que foi assinado pela Ilse (pacote que não passa não é instalado) e coloca em `~/.ilse/pro/<versão>/`, com `~/.ilse/pro/current` apontando pra ele. As versões anteriores ficam lá. Quando sai um Pro mais novo, o terminal avisa ao abrir a Ilse; nada se instala sozinho. Um Pro lançado depois do fim das atualizações da sua licença não é instalado, nem liga.
 
 - **Uma máquina por vez.** Entrar em outra máquina desconecta a primeira; ela descobre na próxima checagem diária.
 - **O que é enviado.** Conectada, uma vez por dia: as versões instaladas da Ilse e do Pro, com o token desta máquina — pra sua área mostrar e avisar de atualização. Nada do seu projeto. (Só a conta do dono da Ilse manda também quantas anotações por dia e quantos projetos — só contagens, nunca nomes ou caminhos.) `ilse logout` para.
 - **Offline.** A licença é conferida na sua máquina e renova nessa checagem diária; o Pro só pausa depois de 30 dias sem falar com o site.
+- **Acesso com prazo** (cupom de teste). Quando acaba, o Pro desliga, mesmo com a Ilse aberta; a Ilse grátis continua. O terminal e a barra avisam, com os links pra assinar ou falar com a gente. A máquina continua conectada: se você assinar, o Pro volta em até duas vezes que a Ilse abrir, sem entrar de novo.
 - Arquivos: `~/.ilse/account.json` (acesso), `~/.ilse/license` (licença assinada), `~/.ilse/install-id` (um id aleatório desta instalação, sem ligação com você ou com o hardware).
 
 ## Conectar seu agente (MCP)

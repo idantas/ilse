@@ -29,7 +29,7 @@ import {
 import { captureElement, captureTextSelection, captureArea, captureEnvironment, humanizeSelector, pageComponents, type ElementCapture } from './annotator.js';
 import { analyzeElement, scanPage, setDSTokens, type Suggestion, type PageIssue } from './analyze.js';
 import { connect, disconnect, send, onMessage, onStatus, isConnected } from './ws-client.js';
-import { watchRepaints, REPAINT_WAIT_MS, sameText, softRefresh } from './repaint-watch.js';
+import { watchRepaints, REPAINT_WAIT_MS, sameText, softRefresh, isStylesheet, ilseWroteStyle } from './repaint-watch.js';
 import { copyPlacement, lineOf, type Neighbour } from './copy-place.js';
 import { watchPageErrors, newErrors, summarizeError } from './page-errors.js';
 import { useImageInput, InlineAttachments } from './image-input.js';
@@ -73,6 +73,7 @@ import { radius, color, shadow, ilse, font, modeAccent, proText } from './tokens
 import { t, detectLocale, setLocale, getLocale, toolActivity, type Locale, type MessageKey } from '../i18n/index.js';
 import { withShortcut, isTyping, doublePress, mod, SHORTCUT_GROUPS } from './shortcuts.js';
 import { playSound, soundsOn, setSoundsOn } from './sound.js';
+import { captureForAgent } from './screen-capture.js';
 
 // ── Clipboard fallback: format annotations as markdown ──────────────────────
 
@@ -393,6 +394,8 @@ function clearStylePreview(ann: { pixelTargetId?: string; styleData?: StyleData 
   for (const c of ann.styleData.changes) {
     el.style.removeProperty(c.property.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`));
   }
+  // Ilse's own preview going away: not the app repainting
+  ilseWroteStyle(el);
 }
 
 /** Where an edit goes when the element comes from a component repeated on the page */
@@ -1450,6 +1453,7 @@ type ProAccountState = {
   restartNeeded: boolean;
   installing?: boolean;
   installFailed?: boolean;
+  ended?: { until: string; buy: string; talk: string } | null;
 };
 
 export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; demoEndpoint?: string } = {}) {
@@ -1649,6 +1653,8 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
     try { localStorage.setItem('ilse-grid-size', String(val)); } catch { /* ignore */ }
   };
   const [soundOn, setSoundOn] = useState(() => typeof window === 'undefined' || soundsOn());
+  /** Settings → the team's skill for its design system: the ones on disk and the picked one (null: not loaded) */
+  const [dsSkill, setDsSkill] = useState<{ current: string | null; skills: Array<{ name: string; scope: 'project' | 'user'; description?: string }> } | null>(null);
   const toggleSound = () => {
     const next = !soundOn;
     setSoundOn(next);
@@ -1870,11 +1876,12 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
    * the wait. With regions (where the notes were made), only a change there counts; without,
    * any change to the page
    */
-  const whenRepainted = (shown: () => void, stale?: () => void, regions: Element[] = [], since = runStart.current, wait = REPAINT_WAIT_MS) => {
+  const whenRepainted = (shown: () => void, stale?: () => void, regions: Element[] = [], since = runStart.current, wait = REPAINT_WAIT_MS, css = false) => {
     const deadline = Date.now() + wait;
     const tick = () => {
       const w = repaints.current;
-      if (w && (regions.length ? w.repaintedIn(regions, since) : w.last() > since)) { shown(); return; }
+      // A stylesheet change shows through <head>, the DOM stays: it counts only when the change had one
+      if (w && ((regions.length ? w.repaintedIn(regions, since) : w.last() > since) || (css && w.stylesSince(since)))) { shown(); return; }
       if (Date.now() > deadline) { stale?.(); return; }
       setTimeout(tick, 300);
     };
@@ -1884,6 +1891,25 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
    * Where these notes' change should show: the container of each annotated element (a
    * draft's container is where the real one lands; a restyled element's, where it re-renders)
    */
+  /**
+   * The element the agent wants to see: an annotation's (the exact node tagged at capture,
+   * else its selector) or any selector. Null = the visible page, with why.
+   */
+  const screenshotTarget = (msg: Record<string, unknown>): { el: Element | null; why?: string } => {
+    const find = (selector: string): Element | null => { try { return document.querySelector(selector); } catch { return null; } };
+    if (typeof msg.annotationId === 'string') {
+      const a = annotationsRef.current.find(x => x.id === msg.annotationId);
+      if (!a) return { el: null, why: `Annotation ${msg.annotationId} is not on this page; this is the visible part of the page` };
+      const tagged = a.pixelTargetId ? document.querySelector(`[data-ilse-pixel-target="${a.pixelTargetId}"]`) : null;
+      const el = tagged ?? (a.capture.element ? find(a.capture.element) : null);
+      return el ? { el } : { el: null, why: 'The annotated element is no longer on the page (removed or re-rendered); this is the visible part of the page' };
+    }
+    if (typeof msg.selector === 'string') {
+      const el = find(msg.selector);
+      return el ? { el } : { el: null, why: `Nothing matches ${msg.selector.slice(0, 80)}; this is the visible part of the page` };
+    }
+    return { el: null };
+  };
   const regionsOf = (ids: string[]): Element[] => {
     const out: Element[] = [];
     for (const a of annotationsRef.current) {
@@ -1911,6 +1937,17 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
   };
   /** Test mode clicked without Pro: what it is and where to get it, until answered */
   const [proPitch, setProPitch] = useState(false);
+  // Pro for a while (trial, crew) that ended: said once on its own, then whenever a Pro piece is clicked
+  const proEnded = proAccount?.ended ?? null;
+  const proEndedUntil = proEnded?.until;
+  useEffect(() => {
+    if (!proEndedUntil) return;
+    try {
+      if (localStorage.getItem('ilse-pro-ended') === proEndedUntil) return;
+      localStorage.setItem('ilse-pro-ended', proEndedUntil);
+    } catch { return; }
+    setProPitch(true);
+  }, [proEndedUntil]);
   const [offPage, setOffPage] = useState<{ changeSetId: string; files: string[]; routes: string[] } | null>(null);
   // The project's typecheck or tests still fail after the agent's repair turns
   const [checkFailed, setCheckFailed] = useState<{ changeSetId: string; problems: string[]; count: number } | null>(null);
@@ -2069,6 +2106,7 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
 
     const unsub = onMessage((msg) => {
       // The owner flipped Pro ↔ Free: a fresh page, so every Pro piece comes up (or stays down) from scratch
+      if (msg.type === 'pro_ended') { window.location.reload(); return; }
       if (msg.type === 'view_as_free') { window.location.reload(); return; }
       if (msg.type === 'pro_account' && msg.state && typeof msg.state === 'object') setProAccount(msg.state as ProAccountState);
       if (msg.type === 'connected' && typeof msg.port === 'number') {
@@ -2109,18 +2147,29 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
           setDSTokens(tokens);
         }
       }
+      // The agent looks at its own work: draw the page and send it back (`screen-capture.ts`)
+      if (msg.type === 'screenshot_request' && typeof msg.id === 'string') {
+        const id = msg.id;
+        const { el, why } = screenshotTarget(msg);
+        captureForAgent(el, { viewport: msg.viewport === true, why })
+          // Other tabs may be on the page it asked about: this one only counts if none is
+          .then(shot => send({ type: 'screenshot', id, ...shot, miss: !!why || (!el && document.hidden) }))
+          .catch((err: unknown) => send({ type: 'screenshot', id, error: err instanceof Error ? err.message : String(err) }));
+        return;
+      }
       if (msg.type === 'code-changed') {
         const files = ((msg.files as string[]) ?? []).map(f => f.split('/').pop()!);
         const ids = (msg.annotationIds as string[]) ?? [];
         const regions = regionsOf(ids);
+        const css = files.some(isStylesheet);
         // The reload bubble is the last resort: first the page may already show it, then one
         // quiet framework re-render (keeps state); only if that doesn't repaint, ask
         const stale = () => {
           if (alreadyOnScreen(ids)) { setStalePage(null); return; }
-          if (softRefresh()) whenRepainted(() => setStalePage(null), () => setStalePage(files), regions, Date.now());
+          if (softRefresh()) whenRepainted(() => setStalePage(null), () => setStalePage(files), regions, Date.now(), REPAINT_WAIT_MS, css);
           else setStalePage(files);
         };
-        whenRepainted(() => setStalePage(null), stale, regions, sinceOf(ids));
+        whenRepainted(() => setStalePage(null), stale, regions, sinceOf(ids), REPAINT_WAIT_MS, css);
         // A change that broke the page says so in the console: show it, with undo or a fix.
         // Only what the final code logged: from the batch's last write, not its half-written steps
         const since = sinceOf(ids);
@@ -2457,6 +2506,10 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
       if (msg.type === 'ds_zip') {
         dsZipWait.current?.(typeof msg.name === 'string' && typeof msg.data === 'string' ? { name: msg.name, data: msg.data } : null);
         dsZipWait.current = null;
+      }
+      if (msg.type === 'design_skill' && Array.isArray(msg.skills)) {
+        setDsSkill({ current: typeof msg.current === 'string' ? msg.current : null, skills: msg.skills as Array<{ name: string; scope: 'project' | 'user'; description?: string }> });
+        return;
       }
       if (msg.type === 'memory') {
         setMemoryData({ design: msg.design as MemoryData['design'], pro: !!msg.pro, test: (msg.test ?? null) as MemoryData['test'], looks: Array.isArray(msg.looks) ? msg.looks as MemoryData['looks'] : [] });
@@ -3050,6 +3103,8 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
   useEffect(() => { pendingCaptureForEsc.current = pendingCapture; }, [pendingCapture]);
   useEffect(() => { activeMarkerForEsc.current = activeMarker; }, [activeMarker]);
   useEffect(() => { showSettingsForEsc.current = showSettings; }, [showSettings]);
+  // The skills on disk can change between visits: read them each time Settings opens
+  useEffect(() => { if (showSettings && connected) send({ type: 'design_skill' }); }, [showSettings, connected]);
   useEffect(() => { shortcutsOpenForEsc.current = shortcutsOpen; }, [shortcutsOpen]);
   const memoryOpenForEsc = useRef(false);
   useEffect(() => { memoryOpenForEsc.current = memoryOpen; }, [memoryOpen]);
@@ -6522,6 +6577,15 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
                               {mail(proAccount.email)}
                               {proAccount.installing && <div style={{ marginTop: 4, color: color.mutedForeground }}>{t('proAccount.installing')}</div>}
                               {proAccount.installFailed && <div style={{ marginTop: 4, color: color.mutedForeground }}>{t('proAccount.installFailed')}</div>}
+                              {proEnded && (
+                                <div style={{ marginTop: 4 }}>
+                                  <div style={{ color: color.foreground }}>{t('toolbar.proEnded.title')}</div>
+                                  <div style={{ display: 'flex', gap: 12, marginTop: 2 }}>
+                                    <a href={proEnded.buy} target="_blank" rel="noreferrer" style={{ color: color.foreground, fontWeight: 600 }}>{t('toolbar.proEnded.buy')}</a>
+                                    <a href={proEnded.talk} target="_blank" rel="noreferrer" style={{ color: color.foreground }}>{t('toolbar.proEnded.talk')}</a>
+                                  </div>
+                                </div>
+                              )}
                               {proAccount.restartNeeded && <div style={{ marginTop: 4, color: ilse.test }}>{t('proAccount.restart')}</div>}
                             </>
                           ) : proAccount.pending ? (
@@ -6649,6 +6713,35 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
                     }} />
                   </button>
                 </div>
+
+                {/* Design system skill: every note tells the agent to use it (`config/design-skill.ts`) */}
+                {dsSkill && (
+                  <div style={{ borderTop: `1px solid ${color.border}`, marginTop: 8, paddingTop: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span title={t('settings.dsSkillHint')} style={{ color: color.mutedForeground, fontSize: 11, marginRight: 'auto', whiteSpace: 'nowrap' }}>{t('settings.dsSkill')}</span>
+                    {dsSkill.skills.length ? (
+                      // Looks like the other rows (value + ›); the native list sits invisible on top, so it opens
+                      // where the browser puts it and the app's CSS can't stretch it past the panel
+                      <label style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, maxWidth: 130, cursor: 'pointer', color: dsSkill.current ? color.foreground : color.mutedForeground, fontSize: 11 }}>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{dsSkill.current ?? t('settings.dsSkillNone')}</span>
+                        <span aria-hidden style={{ color: color.mutedForeground, transform: 'rotate(90deg)', flexShrink: 0 }}>›</span>
+                        <select
+                          aria-label={t('settings.dsSkill')}
+                          value={dsSkill.current ?? ''}
+                          onChange={e => send({ type: 'design_skill', name: e.target.value || null })}
+                          title={dsSkill.skills.find(k => k.name === dsSkill.current)?.description ?? t('settings.dsSkillHint')}
+                          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', margin: 0, padding: 0, border: 'none', fontSize: 11 }}
+                        >
+                          <option value="">{t('settings.dsSkillNone')}</option>
+                          {dsSkill.skills.map(k => (
+                            <option key={`${k.scope}:${k.name}`} value={k.name}>{k.scope === 'user' ? `${k.name} · ${t('settings.dsSkillUser')}` : k.name}</option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : (
+                      <span title={t('settings.dsSkillEmptyHint')} style={{ color: color.mutedForeground, fontSize: 11, opacity: 0.8 }}>{t('settings.dsSkillEmpty')}</span>
+                    )}
+                  </div>
+                )}
 
                 {/* Connect agent — MCP endpoint + token, ready to paste */}
                 {mcpInfo && (
@@ -7664,19 +7757,20 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
             <div data-ilse-above=""
               data-ilse-toolbar
               role="dialog"
-              aria-label={t('toolbar.proPitch.title')}
+              aria-label={t(proEnded ? 'toolbar.proEnded.title' : 'toolbar.proPitch.title')}
               style={{
                 position: 'fixed', zIndex: 100000, ...edge,
                 ...(above ? { top: toolbarPos.y - 12, transform: 'translateY(-100%)' } : { bottom: 80, transform: 'translateX(-50%)' }),
                 maxWidth: 380,
               }}
             >
-              <SpeechBubble mode="test" reaction="say" mascotSize={24} actions={<>
-                <button style={speechButton('test', true)} onClick={() => { window.open('https://ilse.design/#pro', '_blank', 'noopener'); setProPitch(false); }}>{t('toolbar.proPitch.cta')}</button>
+              <SpeechBubble mode="test" reaction="say" mascotSize={24} textStyle={floatingText()} actions={<>
+                <button style={speechButton('test', true)} onClick={() => { window.open(proEnded?.buy ?? 'https://ilse.design/#pro', '_blank', 'noopener'); setProPitch(false); }}>{t(proEnded ? 'toolbar.proEnded.buy' : 'toolbar.proPitch.cta')}</button>
+                {proEnded && <button style={speechButton('test', false)} onClick={() => { window.open(proEnded.talk, '_blank', 'noopener'); setProPitch(false); }}>{t('toolbar.proEnded.talk')}</button>}
                 <button style={speechButton('test', false)} onClick={() => setProPitch(false)}>{t('toolbar.proPitch.later')}</button>
               </>}>
-                <strong style={{ display: 'block', fontWeight: 600 }}>{t('toolbar.proPitch.title')}</strong>
-                {t('toolbar.proPitch.text')}
+                <strong style={{ display: 'block', fontWeight: 600 }}>{t(proEnded ? 'toolbar.proEnded.title' : 'toolbar.proPitch.title')}</strong>
+                {t(proEnded ? 'toolbar.proEnded.text' : 'toolbar.proPitch.text')}
               </SpeechBubble>
             </div>
           );

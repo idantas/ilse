@@ -5,9 +5,12 @@
  */
 
 import { loadUserConfig, saveUserConfig } from '../config/user-config.js';
+import { SEMVER_RE, compareVersions } from '../cli/update-check.js';
+import { coveredByLicense, licenseUpdatesUntil } from '../pro/upgrade.js';
 import { checkAccount, logoutDevice, startLogin, waitForLogin, type LoginStart } from './client.js';
+import { temporaryAccess } from './access.js';
 import { ownerUsage } from './usage.js';
-import { clearAccount, getInstallId, loadAccount, saveAccount, saveLicense } from './store.js';
+import { clearAccount, getInstallId, loadAccount, readLicense, saveAccount, saveLicense } from './store.js';
 
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
@@ -46,7 +49,8 @@ export async function logout(): Promise<boolean> {
   return true;
 }
 
-export type DailyCheck = 'skipped' | 'ok' | 'replaced' | 'revoked' | 'unreachable';
+/** renewed: the access had ended and the account has Pro again (bought): it loads on the next start */
+export type DailyCheck = 'skipped' | 'ok' | 'renewed' | 'ended' | 'replaced' | 'revoked' | 'unreachable';
 
 /**
  * Once a day, signed in only: send the installed versions, get the license
@@ -57,15 +61,27 @@ export async function dailyCheck(versions: { ilseVersion: string; proVersion: st
   const account = loadAccount();
   if (!account) return 'skipped';
   const last = loadUserConfig().lastAccountCheck ?? 0;
-  if (now - last < CHECK_INTERVAL_MS) return 'skipped';
+  // Ended: asked at every start, so a purchase turns Pro back on without waiting a day
+  const ended = temporaryAccess(undefined, now)?.ended ?? false;
+  if (!ended && now - last < CHECK_INTERVAL_MS) return 'skipped';
 
   const r = await checkAccount(account.token, versions, undefined, ownerUsage());
-  if (r.status === 'unreachable') return 'unreachable';
+  if (r.status === 'unreachable') return ended ? 'ended' : 'unreachable';
   saveUserConfig({ lastAccountCheck: now });
   if (r.status === 'ok') {
     saveLicense(r.license);
-    return 'ok';
+    if (r.latest.pro && SEMVER_RE.test(r.latest.pro)) saveUserConfig({ latestKnownPro: r.latest.pro });
+    return ended ? 'renewed' : 'ok';
   }
+  // Account and license stay: the machine is still the person's
+  if (r.status === 'ended') return 'ended';
   clearAccount();
   return r.status;
+}
+
+/** A Pro newer than the one running, from the last daily check; null when the license's updates ended (it wouldn't install) */
+export function proUpdate(installed: string | undefined, now = new Date()): string | null {
+  const latest = loadUserConfig().latestKnownPro;
+  if (!installed || !latest || compareVersions(latest, installed) <= 0) return null;
+  return coveredByLicense(now.toISOString(), licenseUpdatesUntil(readLicense())) ? latest : null;
 }

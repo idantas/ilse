@@ -651,6 +651,10 @@ const messages = {
     pt: 'Pronto. Reinicie o dev server.',
     en: 'Done. Restart your dev server.',
   },
+  'cli.tagline': {
+    pt: 'Ajuste a interface no navegador. Seu agente leva para o código.',
+    en: 'Refine the interface in your browser. Your agent takes it to the code.',
+  },
   'cli.listening': {
     pt: 'Estou aqui e ouvindo.',
     en: 'Listening.',
@@ -1341,6 +1345,18 @@ const messages = {
   'cli.checkFailed': { pt: 'a mudança ainda quebra {count} checagens do projeto (mantida — desfaça na toolbar se preferir)', en: 'the change still breaks {count} project checks (kept — undo it from the toolbar if you like)' },
   'cli.syntaxReverted': { pt: 'Desfeito: o código ficou quebrado ({where})', en: 'Undone: the code was broken ({where})' },
   'settings.sounds': { pt: 'Sons', en: 'Sounds' },
+  'settings.dsSkill': { pt: 'Skill do design system', en: 'Design system skill' },
+  'settings.dsSkillHint': {
+    pt: 'A skill do seu time para aplicar o design system. Toda nota pede ao agente que a use. Notas com texto passam a ir para o agente completo; valores do painel continuam rápidos. Scripts da skill não rodam (o agente da Ilse não usa terminal)',
+    en: "Your team's skill for applying its design system. Every note asks the agent to use it. Notes with words go to the full agent; panel values stay quick. The skill's scripts don't run (Ilse's agent has no terminal)",
+  },
+  'settings.dsSkillNone': { pt: 'Nenhuma', en: 'None' },
+  'settings.dsSkillUser': { pt: 'sua', en: 'yours' },
+  'settings.dsSkillEmpty': { pt: 'nenhuma encontrada', en: 'none found' },
+  'settings.dsSkillEmptyHint': {
+    pt: 'Coloque a skill em .claude/skills/<nome>/SKILL.md no projeto (ou em ~/.claude/skills) e abra as Configurações de novo',
+    en: 'Put the skill in .claude/skills/<name>/SKILL.md in the project (or in ~/.claude/skills) and open Settings again',
+  },
   'settings.soundsHint': {
     pt: 'Um som quando um ajuste é aplicado e outro quando algo precisa de você (erro, pergunta, login)',
     en: 'A sound when a change lands, another when something needs you (an error, a question, a login)',
@@ -1627,6 +1643,10 @@ const messages = {
   'toolbar.proPitch.title': { pt: 'O modo teste é do Ilse Pro', en: 'Test mode is part of Ilse Pro' },
   'toolbar.proPitch.text': { pt: 'Um agente usa o seu app como um usuário, aponta o que quebrou e cada achado vira uma nota para o seu agente corrigir.', en: 'An agent uses your app like a user, points out what broke, and each finding becomes a note for your agent to fix.' },
   'toolbar.proPitch.cta': { pt: 'Conhecer o Pro', en: 'See Ilse Pro' },
+  'toolbar.proEnded.title': { pt: 'Seu acesso ao Ilse Pro terminou', en: 'Your Ilse Pro access has ended' },
+  'toolbar.proEnded.text': { pt: 'A Ilse grátis continua funcionando. Para ter o modo teste, as jornadas e a memória de volta, assine o Pro. Na dúvida, fale comigo.', en: 'Free Ilse keeps working. To get test mode, journeys and memory back, get Pro. Not sure? Talk to me.' },
+  'toolbar.proEnded.buy': { pt: 'Assinar o Pro', en: 'Get Pro' },
+  'toolbar.proEnded.talk': { pt: 'Falar comigo', en: 'Talk to me' },
   'toolbar.proPitch.later': { pt: 'Agora não', en: 'Not now' },
   'toolbar.testLocked': { pt: 'O modo teste é do Ilse Pro — um agente usa o seu app e aponta o que quebrou. Veja em ilse.design/#pro', en: 'Test mode is part of Ilse Pro — an agent uses your app and points out what broke. See ilse.design/#pro' },
   'cmd.test': { pt: 'O agente testa o app que você está rodando e mostra o que achou', en: 'The agent tests the app you are running and reports what it found' },
@@ -1747,6 +1767,11 @@ const messages = {
   'upgrade.bad-package': { pt: 'O pacote baixado veio incompleto e não foi instalado. Tente de novo.', en: "The downloaded package was incomplete and wasn't installed. Try again." },
   'upgrade.other-api': { pt: 'Este Ilse Pro precisa de outra versão da Ilse. Atualize a Ilse (npx ilse-design@latest) e rode ilse upgrade de novo.', en: 'This Ilse Pro needs another version of Ilse. Update Ilse (npx ilse-design@latest) and run ilse upgrade again.' },
   'upgrade.failed': { pt: 'Não consegui instalar o Pro em ~/.ilse/pro. Nada mudou.', en: "Couldn't install Pro in ~/.ilse/pro. Nothing changed." },
+  'account.ended': { pt: 'Seu acesso ao Ilse Pro terminou. A Ilse grátis continua funcionando.', en: 'Your Ilse Pro access has ended. Free Ilse keeps working.' },
+  'account.endedBuy': { pt: 'Assinar o Pro:', en: 'Get Pro:' },
+  'account.endedTalk': { pt: 'Falar comigo:', en: 'Talk to me:' },
+  'account.proUpdate': { pt: 'Ilse Pro {version} disponível', en: 'Ilse Pro {version} available' },
+  'account.renewed': { pt: 'Sua conta tem o Ilse Pro de novo. Rode outra vez pra ligar.', en: 'Your account has Ilse Pro again. Run this once more to turn it on.' },
   'account.installingPro': { pt: 'Esta conta tem o Ilse Pro: instalando nesta máquina.', en: 'This account has Ilse Pro: installing it on this machine.' },
 
   'proAccount.signIn': { pt: 'Entrar', en: 'Sign in' },

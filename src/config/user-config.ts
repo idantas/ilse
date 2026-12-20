@@ -16,6 +16,8 @@ export interface UserConfig {
   latestKnownVersion?: string;
   /** Last daily account check (signed-in only): versions sent, license renewed */
   lastAccountCheck?: number;
+  /** Newest Ilse Pro, as the site said at that check */
+  latestKnownPro?: string;
   /** Claude account per project: project path → CLAUDE_CONFIG_DIR ('' = the default one) */
   claudeAccounts?: Record<string, string>;
   /**

@@ -145,6 +145,22 @@ program
 
 // `ilse test` and the rest of Pro's commands come from Pro when it's installed
 const pro = await loadPro();
+// Pro's own message for a lapsed license talks about being offline; a trial that ended has another way out
+if (['test', 'memory', 'journeys'].includes(process.argv[2])) {
+  const { temporaryAccess } = await import('../account/access.js');
+  if (temporaryAccess()?.ended) {
+    const { printAccessEnded } = await import('./default.js');
+    const { dailyCheck } = await import('../account/session.js');
+    const { createRequire } = await import('node:module');
+    const ilseVersion = (createRequire(import.meta.url)('../../package.json') as { version: string }).version;
+    console.log('');
+    // Bought since? The license is here now and the same command works again
+    if (await dailyCheck({ ilseVersion, proVersion: pro?.version ?? null }) === 'renewed') console.log(`  ✓ ${t('account.renewed')}`);
+    else printAccessEnded();
+    console.log('');
+    process.exit(1);
+  }
+}
 if (pro?.registerCli) {
   pro.registerCli(program, proCore);
 } else {

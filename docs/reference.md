@@ -76,7 +76,7 @@ The first run asks how Ilse should hand annotations to your agent:
 - **Hover (property panel):** when the selected element changes on hover (its `:hover` styles, or a card or tooltip that opens), **Turn on hover** holds it hovered. The pointer can leave for the card and select it; the hover lasts until **Turn off**, or until nothing is selected.
 - **Hide markers:** hide the annotation dots on the page.
 - **Clear annotations:** removes them all (click twice to confirm).
-- **Settings:** connection and annotation status, the Claude account in use, **Design System** (paste a W3C `tokens.json` when Ilse doesn't find your tokens), **Snap to grid**, **Sounds** (one when a change lands, another when something needs you: an error, a question, a login; on by default), **Connect agent** (MCP), **Logs**, **Project memory** ([what it shows](how-it-works.md#project-memory)), **Keyboard shortcuts** and **Language** (English / Portuguese, detected automatically).
+- **Settings:** connection and annotation status, the Claude account in use, **Design System** (paste a W3C `tokens.json` when Ilse doesn't find your tokens), **Snap to grid**, **Sounds** (one when a change lands, another when something needs you: an error, a question, a login; on by default), **Design system skill** (your team's skill for applying its design system, from `.claude/skills` in the project or `~/.claude/skills`: every note asks the agent to use it; notes with words then go to the full agent, panel values stay on the quick path; the skill's scripts don't run, since Ilse's agent has no terminal; the choice is kept in `.git/ilse/state.json`), **Connect agent** (MCP), **Logs**, **Project memory** ([what it shows](how-it-works.md#project-memory)), **Keyboard shortcuts** and **Language** (English / Portuguese, detected automatically).
 
 ### Keyboard shortcuts
 
@@ -127,6 +127,7 @@ These assume a global install. Without it, use `npx ilse-design@latest` instead 
 | `ILSE_QUICK=0` | No quick step |
 | `ILSE_HISTORY=0` | No Ilse history in the prompt |
 | `ILSE_CHECK=off` | No project checks after a change; `types` runs only the typecheck |
+| `ILSE_SCREENSHOT=0` | The agent doesn't look at its own work on screen (no `ilse_screenshot`) |
 | `ILSE_COMPONENT_CARD=0` | No component card |
 | `ILSE_RESUME=1` | Resume the agent session between batches |
 | `ILSE_UNDO_SAVE=0` | Keep the undo history in memory only (lost when `ilse` stops) |
@@ -167,11 +168,12 @@ It never records your note text, prompts, code or file paths.
 
 `ilse login` shows a code and opens the Ilse site; confirm it there and Pro turns on the next time Ilse runs. No key to copy. If your account has Pro and it isn't on the machine yet, `ilse login` installs it right away. Signing in from the toolbar (Settings → Accounts → Ilse Pro) does the same. Without Ilse installed globally, run it as `npx ilse-design@latest login`.
 
-`ilse upgrade` installs or updates Pro: it downloads it with this machine's access, checks it was signed by Ilse (a package that fails the check isn't installed) and puts it in `~/.ilse/pro/<version>/`, with `~/.ilse/pro/current` pointing at it. Earlier versions stay there. A Pro released after your license's updates end isn't installed, and doesn't turn on.
+`ilse upgrade` installs or updates Pro: it downloads it with this machine's access, checks it was signed by Ilse (a package that fails the check isn't installed) and puts it in `~/.ilse/pro/<version>/`, with `~/.ilse/pro/current` pointing at it. Earlier versions stay there. When there's a newer Pro, the terminal says so as Ilse starts; nothing installs by itself. A Pro released after your license's updates end isn't installed, and doesn't turn on.
 
 - **One machine at a time.** Signing in on another machine disconnects the first; it finds out on its next daily check.
 - **What it sends.** Signed in, once a day: the installed Ilse and Pro versions, with this machine's token — so your account page can show them and tell you about updates. Nothing from your project. (The Ilse owner's own account alone also sends how many annotations per day and how many projects — counts only, never names or paths.) `ilse logout` stops it.
 - **Offline.** The license is checked on your machine and renews with that daily check; Pro only pauses after 30 days without reaching the site.
+- **Access with an end date** (a trial coupon). When it ends, Pro turns off, even with Ilse open; free Ilse keeps working. The terminal and the toolbar say so, with links to get Pro or talk to us. The machine stays connected: if you get Pro, it comes back within two starts of Ilse, no sign-in needed.
 - Files: `~/.ilse/account.json` (access), `~/.ilse/license` (signed license), `~/.ilse/install-id` (a random id for this installation, not tied to you or the hardware).
 
 ## Connect your agent (MCP)
