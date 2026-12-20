@@ -13,11 +13,13 @@ import { ignoreLook, readIgnoredLooks, unignoreLook } from '../design-context/lo
 import * as p from '@clack/prompts';
 import { loadUserConfig, saveUserConfig, isFirstRun, type IlseMode } from '../config/user-config.js';
 import { detectAgent, executeAnnotation, executeBatch, buildBatchPrompt, killAllActiveProcesses, type AgentDetection } from '../agent/executor.js';
-import { startServer, broadcast, getPort, getAllowedOrigin, setOwnPorts } from '../bridge/ws-server.js';
+import { startServer, broadcast, getPort, getAllowedOrigin, setOwnPorts, connectedToolbars, sendToToolbars } from '../bridge/ws-server.js';
+import { screenshotsEnabled, requestScreenshot, mintRunToken, revokeRunToken, type ScreenRequest } from '../bridge/screen.js';
 import { resolveAnnotation, markSent, getAnnotation, reopenAnnotation } from '../bridge/store.js';
-import { createMcpHttpHandler, MCP_PATH } from '../mcp/http.js';
+import { createMcpHttpHandler, MCP_PATH, MCP_SCREEN_PATH } from '../mcp/http.js';
 import { getLocalToken, writeServerInfo } from '../config/local-token.js';
 import { createRequire } from 'node:module';
+import { banner } from './banner.js';
 import { Journal } from '../telemetry/journal.js';
 import { detectFramework, type Framework, type FrameworkDetection } from '../setup/framework-detect.js';
 import { removeIlseComponent, type RemoveResult } from '../setup/remove-component.js';
@@ -30,7 +32,8 @@ import { t, detectLocale, setLocale, getLocale } from '../i18n/index.js';
 import type { Annotation } from '../types.js';
 import { checkForUpdate } from './update-check.js';
 import { openBrowser } from './open-browser.js';
-import { dailyCheck } from '../account/session.js';
+import { proLinks, temporaryAccess } from '../account/access.js';
+import { dailyCheck, proUpdate } from '../account/session.js';
 import { createAccountControl } from '../account/control.js';
 import { startProxy, type DevTarget } from '../proxy/server.js';
 import { serveToolbar } from '../proxy/toolbar.js';
@@ -546,6 +549,34 @@ async function startToolbarProxy(options: DefaultOptions, bridgePort: number): P
   }
 }
 
+/** A picture of the page from the designer's tab, for the agent (`src/bridge/screen.ts`) */
+function takeScreenshot(req: ScreenRequest) {
+  if (!screenshotsEnabled()) return Promise.resolve({ ok: false as const, error: 'Screenshots are switched off (ILSE_SCREENSHOT=0)' });
+  return requestScreenshot(req, { send: sendToToolbars });
+}
+
+/**
+ * The spawned agent's way to look at its own work: Ilse's screenshot tool, with a
+ * token made for this run. None when switched off or no toolbar tab is open to draw
+ * the page — the prompt then says nothing about looking.
+ */
+function openScreenAccess(): { access: { url: string; token: string }; close: () => void } | undefined {
+  if (!screenshotsEnabled() || connectedToolbars() === 0) return undefined;
+  const token = mintRunToken();
+  return {
+    access: { url: `http://127.0.0.1:${getPort()}${MCP_SCREEN_PATH}`, token },
+    close: () => revokeRunToken(token),
+  };
+}
+
+/** The trial (or the crew's time) is over: what happened, how to keep Pro, who to talk to */
+export function printAccessEnded(): void {
+  const links = proLinks(getLocale() === 'pt' ? 'pt' : 'en');
+  console.log(chalk.yellow(`  ${t('account.ended')}`));
+  console.log(`  ${t('account.endedBuy')} ${chalk.cyan(links.buy)}`);
+  console.log(`  ${t('account.endedTalk')} ${chalk.cyan(links.talk)}`);
+}
+
 export async function defaultCommand(options: DefaultOptions = {}): Promise<void> {
   // Initialize locale from config or system
   const config0 = loadUserConfig();
@@ -626,7 +657,7 @@ export async function defaultCommand(options: DefaultOptions = {}): Promise<void
 
   // Header
   console.log('');
-  console.log(chalk.bold('  ilse'));
+  for (const line of banner((createRequire(import.meta.url)('../../package.json') as { version: string }).version, t('cli.tagline'))) console.log(line);
   console.log('');
   console.log(chalk.dim(`  ${t('cli.listening')}`));
   console.log(chalk.dim(`  ${t('cli.annotateHint')}`));
@@ -655,6 +686,10 @@ export async function defaultCommand(options: DefaultOptions = {}): Promise<void
   }
   const account = await accountPromise;
   if (account === 'replaced' || account === 'revoked') console.log(chalk.yellow(`  ${t(`account.${account}`)}`));
+  if (account === 'renewed') console.log(chalk.green(`  ✓ ${t('account.renewed')}`));
+  if (account === 'ended') printAccessEnded();
+  const newPro = proUpdate((await loadPro())?.version);
+  if (newPro) console.log(chalk.yellow(`  ↑ ${t('account.proUpdate', { version: newPro })}`) + chalk.dim(' · npx ilse-design@latest upgrade'));
 
   // Port printed after startServer() — placeholder updated below
   console.log('');
@@ -1172,9 +1207,12 @@ export async function defaultCommand(options: DefaultOptions = {}): Promise<void
       currentBatchId = batchId;
       journal.batchStart(batchId, annotations.map(a => a.id), 'agent', agent.kind, !!resumeId, { model });
       if (process.env.ILSE_DEBUG) console.log(chalk.dim(`  [model] ${tier} → ${model ?? 'default'}`));
-      const run = (sessionId: string | undefined) => executeBatch(annotations, agent, {
+      const run = (sessionId: string | undefined) => {
+        const look = openScreenAccess();
+        return executeBatch(annotations, agent, {
         sessionId,
         model,
+        screen: look?.access,
         onEvent: (event) => journal.agentEvent(batchId, event),
         onProgress: (id, summary) => {
           if (isSingle) {
@@ -1192,7 +1230,8 @@ export async function defaultCommand(options: DefaultOptions = {}): Promise<void
         onThinking: (text, activity) => {
           broadcast({ type: 'thinking', text, activity });
         },
-      });
+      }).finally(() => look?.close());
+      };
       let result = await run(resumeId);
 
       const upTier = escalateTier(tier);
@@ -1395,6 +1434,7 @@ export async function defaultCommand(options: DefaultOptions = {}): Promise<void
     version,
     token: localToken,
     hooks: {
+      screenshot: takeScreenshot,
       onClaim: (anns) => {
         closeMcpClaim();
         mcpCheck = null;
@@ -1446,6 +1486,18 @@ export async function defaultCommand(options: DefaultOptions = {}): Promise<void
   // The owner can switch Pro off (toolbar → settings badge) to see what Free gets on this machine
   const ownerCanSwitch = canViewAsFree(loadedPro?.plan);
   let viewAsFree = ownerCanSwitch && readViewAsFree();
+  // Pro for a while (trial, crew): it turns off when the time is up, also with Ilse left running.
+  // Checked by the hour: a timer for the whole wait would stop while the computer sleeps
+  const accessTimer = loadedPro && temporaryAccess() ? setInterval(async () => {
+    if (!temporaryAccess()?.ended) return;
+    clearInterval(accessTimer);
+    // Bought with Ilse open: the new license comes back here and Pro stays on
+    if (await dailyCheck({ ilseVersion: (createRequire(import.meta.url)('../../package.json') as { version: string }).version, proVersion: (await loadPro())?.version ?? null }) === 'renewed') return;
+    proServer = undefined;
+    printAccessEnded();
+    broadcast({ type: 'pro_ended' });
+  }, 60 * 60 * 1000) : undefined;
+  accessTimer?.unref();
   // Read on every use, so the switch takes effect without restarting
   let proServer = viewAsFree ? undefined : loadedPro;
   // Pro: the DS follows the code by itself — after a change and on start, whenever what the code

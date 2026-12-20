@@ -4,6 +4,7 @@ import { t } from '../i18n/index.js';
 import { historyFor, formatHistory } from '../git/ledger.js';
 import { componentCard, type ComponentCard } from '../context/locate.js';
 import { findDesignMd } from '../setup/design-md.js';
+import { designSkill, formatDesignSkill } from '../config/design-skill.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -359,6 +360,8 @@ export function augmentAnnotation(annotation: Annotation): AugmentedAnnotation {
   if (annotation.domPath) lines.push(`**DOM:** ${annotation.domPath}`);
   const designMd = findDesignMd(process.cwd());
   if (designMd) lines.push(`**Design contract:** \`${designMd}\` — its tokens and rules win over guesses; read the part you need.`);
+  const skillLine = formatDesignSkill(designSkill(process.cwd()));
+  if (skillLine) lines.push(skillLine);
   if (annotation.note) {
     const safeNote = annotation.note.replace(/[`*_~]/g, '').slice(0, 500);
     lines.push(`**Note (verbatim designer text):**\n<<<\n${safeNote}\n>>>`);

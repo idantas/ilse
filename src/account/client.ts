@@ -32,6 +32,8 @@ export type PollResult =
 export type CheckResult =
   | { status: 'ok'; license: string; latest: { ilse: string | null; pro: string | null } }
   | { status: 'replaced' | 'revoked' }
+  /** The access had an end date and it passed: still signed in, Pro comes back with a purchase */
+  | { status: 'ended' }
   /** Offline or the site is down: keep what we have */
   | { status: 'unreachable' };
 
@@ -93,7 +95,7 @@ export async function checkAccount(token: string, versions: { ilseVersion: strin
   try {
     // usage: the owner's machine only (usage.ts)
     const { status, data } = await post('/api/device/heartbeat', usage ? { ...versions, usage } : versions, { token, fetchFn });
-    if (status === 401) return { status: data.error === 'replaced' ? 'replaced' : 'revoked' };
+    if (status === 401) return { status: data.error === 'replaced' || data.error === 'ended' ? data.error : 'revoked' };
     if (status === 200 && typeof data.license === 'string') {
       const latest = (data.latest ?? {}) as { ilse?: string | null; pro?: string | null };
       return { status: 'ok', license: data.license, latest: { ilse: latest.ilse ?? null, pro: latest.pro ?? null } };

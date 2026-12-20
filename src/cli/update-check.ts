@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const pkg = require('../../package.json') as { version: string };
 
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24h
-const SEMVER_RE = /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[0-9A-Za-z.-]+)?$/;
+export const SEMVER_RE = /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[0-9A-Za-z.-]+)?$/;
 const DIST_TAGS_URL = 'https://registry.npmjs.org/-/package/ilse-design/dist-tags';
 
 export interface UpdateResult {

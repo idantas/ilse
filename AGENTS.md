@@ -22,7 +22,7 @@ Run it on a real React app: start that app's dev server, then from the app's fol
 2. **Nothing leaves the machine.** Proxy, WebSocket and MCP bind to loopback. The journal stores timings and counts — never note text, prompts, code or file paths. The only exceptions: the anonymous update check, and — signed in to Ilse Pro only — the daily account check (installed versions + the machine's token, `src/account/`; the owner's machine alone also sends activity per day and a project count, `usage.ts`) and Pro's download. The off switch for the account check is `ilse logout`.
 3. **Cheapest step that works.** Class swap (no AI) → quick path (one fast-model call) → full agent. A step that isn't sure hands over to the next one; it never guesses.
 4. **Don't touch the user's project uninvited.** Changes land only to apply a request (always undoable), plus the one-time commit note the user agrees to.
-5. **Every shortcut has an off switch** (`ILSE_QUICK`, `ILSE_HISTORY`, `ILSE_COMPONENT_CARD`, `ILSE_RESUME`, `ILSE_MODEL`, `ILSE_CHECK`), so runs can be compared in the journal.
+5. **Every shortcut has an off switch** (`ILSE_QUICK`, `ILSE_HISTORY`, `ILSE_COMPONENT_CARD`, `ILSE_RESUME`, `ILSE_MODEL`, `ILSE_CHECK`, `ILSE_SCREENSHOT`), so runs can be compared in the journal.
 6. **Free and Pro have one written border** — `docs/free-vs-pro.md`. The core never imports Pro code; Pro plugs in through `src/pro/types.ts`.
 
 ## Map
@@ -45,6 +45,7 @@ Run it on a real React app: start that app's dev server, then from the app's fol
 | `src/agent/quick-edit.ts` | Quick path: fast model → JSON `{remove, add, needsAgent}` → applied by token-swap |
 | `src/agent/claude-accounts.ts` | Finds Claude logins (`CLAUDE_CONFIG_DIR`) to pick one per project |
 | `src/agent/ask.ts` | One question to the user's agent, no tools (Pro's journeys pick each step with it) |
+| `src/bridge/screen.ts`, `src/react/screen-capture.ts` | The agent looks at its own work: `ilse_screenshot` (MCP; the spawned Claude gets it alone at `/mcp/screen`, with a token made for the run) asks the toolbar, which draws the page itself (modern-screenshot: the browser paints, so oklch works) and sends the PNG back |
 | `src/agent/verify.ts` | After an agent batch: changed files that no longer parse → one repair turn, else undo |
 | `src/agent/project-check.ts` | After a change: reads tsc/test output, keeps what the change broke, the repair prompt, weakened-test and protected-path checks |
 | `src/agent/check-run.ts` | Runs the project's typecheck and the tests that cover the change, and again on a copy of the project before it (baseline) |
@@ -53,6 +54,9 @@ Run it on a real React app: start that app's dev server, then from the app's fol
 | `src/mcp/` | MCP tools served by the running `ilse` at `/mcp`; stdio bridge `ilse-mcp` |
 | `src/pro/upgrade.ts` | `ilse upgrade`: downloads Pro with the machine's token, checks the Ed25519 signature (key pair of ilse-pro's `pack:release`), installs in `~/.ilse/pro/<version>`, points `current` |
 | `src/account/` | `ilse login`/`logout` (device code against the Ilse site), the daily account check, `~/.ilse/account.json`, `license`, `install-id` |
+| `src/account/access.ts` | Pro with an end date (trial, crew): until when, whether it ended, where to buy or talk |
+| `src/cli/banner.ts` | Start-up header: the leaf (an image where the terminal draws one), name and version |
+| `src/config/design-skill.ts` | Settings → Design system skill: the skills on disk and the picked one, told to the agent in every note |
 | `src/telemetry/journal.ts` | Session journal (toolbar → Settings → Logs) |
 | `src/react/toolbar.tsx` | The toolbar: capture, card, gestures, draft history, settings |
 | `src/react/shortcuts.ts` | Keyboard shortcuts: the list behind Settings → Keyboard shortcuts and the tooltips, `I I`, typing guard |

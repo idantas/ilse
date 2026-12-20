@@ -77,7 +77,7 @@ const TOOL_WORDS: [RegExp, string][] = [
   [/^Lendo página$/, 'Reading a page'], [/^Lendo /, 'Reading '], [/^Procurando arquivos /, 'Looking for files '],
   [/^Procurando /, 'Searching '], [/^Editando (.+) \(múltiplas\)$/, 'Editing $1 (several)'], [/^Editando /, 'Editing '],
   [/^Criando /, 'Creating '], [/^Rodando comando$/, 'Running a command'], [/^Planejando próximos passos$/, 'Planning next steps'],
-  [/^Pesquisando: /, 'Searching the web: '], [/^Usando /, 'Using '], [/^Corrigido$/, 'Fixed'],
+  [/^Pesquisando: /, 'Searching the web: '], [/^Conferindo na tela$/, 'Checking on screen'], [/^Usando /, 'Using '], [/^Corrigido$/, 'Fixed'],
 ];
 export function toolActivity(text: string): string {
   if (getLocale() === 'pt') return text;

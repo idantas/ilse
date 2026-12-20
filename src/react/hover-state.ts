@@ -96,14 +96,21 @@ function reactProps(el: Element): Record<string, unknown> | undefined {
   return key ? (el as unknown as Record<string, Record<string, unknown>>)[key] : undefined;
 }
 
-/** Hover handlers in React's props: on the element (move too: Radix's tooltip opens on it), or just above it */
+const LEAVE = ['onMouseLeave', 'onMouseOut', 'onPointerLeave', 'onPointerOut'];
+
+/**
+ * Hover handlers in React's props: on the element (move too: Radix's tooltip opens on it), or just
+ * above it. Only with a leave handler beside them: what opens on hover closes when the pointer
+ * leaves. An enter alone is something else — Next's <Link> prefetches on mouse enter, and a
+ * Hover button on every link would do nothing
+ */
 export function jsHover(el: Element): boolean {
   let node: Element | null = el;
   for (let i = 0; node && i < 3; node = node.parentElement, i++) {
     const props = reactProps(node);
     if (!props) continue;
-    const names = i === 0 ? [...ENTER, ...MOVE] : ENTER;
-    if (names.some(n => typeof props[n] === 'function')) return true;
+    const has = (names: string[]) => names.some(n => typeof props[n] === 'function');
+    if (has(i === 0 ? [...ENTER, ...MOVE] : ENTER) && has(LEAVE)) return true;
   }
   return false;
 }
@@ -111,7 +118,15 @@ export function jsHover(el: Element): boolean {
 /** Whether hovering the element changes something: its CSS, or what its handlers open */
 export function hasHoverEffect(el: Element | null): boolean {
   if (!el) return false;
-  return jsHover(el) || cssHover(el, hoverRules(el.ownerDocument));
+  return jsHover(el) || cssHover(el, hoverRules(el.ownerDocument).filter(r => seenOnHover(r.css)));
+}
+
+/** Properties a hover can set without anything to see: a pointer cursor alone isn't worth a Hover button */
+const UNSEEN = /^(cursor|transition[\w-]*|pointer-events|will-change|user-select|-webkit-user-select|--[\w-]+)$/;
+
+/** Whether a hover rule's declarations change what's on screen */
+export function seenOnHover(css: string): boolean {
+  return css.split(';').map(d => d.split(':')[0].trim().toLowerCase()).filter(Boolean).some(p => !UNSEEN.test(p));
 }
 
 // ── The held hover ─────────────────────────────────────────────────────────

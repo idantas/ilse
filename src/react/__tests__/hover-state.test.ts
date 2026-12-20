@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { forced, jsHover, resolveNested, splitList } from '../hover-state.js';
+import { forced, jsHover, resolveNested, splitList, seenOnHover } from '../hover-state.js';
 
 describe('held hover: CSS', () => {
   it('turns :hover into the attribute Ilse sets, and nothing that only looks like it', () => {
@@ -19,6 +19,15 @@ describe('held hover: CSS', () => {
   });
 });
 
+describe('held hover: rules worth a button', () => {
+  it('a colour, background or shadow is seen; a cursor or a transition alone is not', () => {
+    expect(seenOnHover('color: var(--color-zinc-900);')).toBe(true);
+    expect(seenOnHover('cursor: pointer;')).toBe(false);
+    expect(seenOnHover('cursor: pointer; transition-duration: 150ms; --tw-x: 1;')).toBe(false);
+    expect(seenOnHover('cursor: pointer; text-decoration-line: underline;')).toBe(true);
+  });
+});
+
 describe('held hover: handlers', () => {
   const el = (props: Record<string, unknown> | null, parent: unknown = null) =>
     ({ parentElement: parent, ...(props ? { '__reactProps$abc': props } : {}) }) as unknown as Element;
@@ -28,8 +37,13 @@ describe('held hover: handlers', () => {
   });
 
   it('an enter handler just above counts; a move handler above (a drag area) does not', () => {
-    expect(jsHover(el({}, el({ onMouseEnter: () => {} })))).toBe(true);
+    expect(jsHover(el({}, el({ onMouseEnter: () => {}, onMouseLeave: () => {} })))).toBe(true);
     expect(jsHover(el({}, el({ onPointerMove: () => {} })))).toBe(false);
     expect(jsHover(el({ onClick: () => {} }))).toBe(false);
+  });
+
+  it("an enter with no leave is not a hover: Next's <Link> prefetching on mouse enter", () => {
+    expect(jsHover(el({ href: '/about', onClick: () => {}, onMouseEnter: () => {}, onTouchStart: () => {} }))).toBe(false);
+    expect(jsHover(el({}, el({ onMouseEnter: () => {} })))).toBe(false);
   });
 });

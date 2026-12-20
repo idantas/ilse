@@ -6,7 +6,9 @@ const session = vi.hoisted(() => ({
   logout: vi.fn(async () => true),
 }));
 const store = vi.hoisted(() => ({ email: null as string | null, license: null as string | null }));
+const access = vi.hoisted(() => ({ value: null as { until: string; ended: boolean } | null }));
 vi.mock('../session.js', () => session);
+vi.mock('../access.js', async (original) => ({ ...(await original<typeof import('../access.js')>()), temporaryAccess: () => access.value }));
 vi.mock('../store.js', () => ({
   loadAccount: () => (store.email ? { email: store.email, token: 't', connectedAt: '' } : null),
   readLicense: () => store.license,
@@ -45,7 +47,16 @@ describe('account control (toolbar sign-in)', () => {
     store.email = 'a@b.co';
     finish({ status: 'ok', email: 'a@b.co' });
     await new Promise((r) => setTimeout(r, 0));
-    expect(control.state()).toEqual({ email: 'a@b.co', pending: null, last: 'ok', restartNeeded: true, installing: false, installFailed: false });
+    expect(control.state()).toEqual({ email: 'a@b.co', pending: null, last: 'ok', restartNeeded: true, installing: false, installFailed: false, ended: null });
+  });
+
+  it('access that ended offers Pro and a talk, not a restart', () => {
+    store.email = 'a@b.co';
+    access.value = { until: '2027-01-02T00:00:00Z', ended: true };
+    const { ended, restartNeeded } = make().control.state();
+    access.value = null;
+    expect(restartNeeded).toBe(false);
+    expect(ended).toMatchObject({ until: '2027-01-02T00:00:00Z', buy: 'https://ilse.design/onboarding' });
   });
 
   it('asks for a restart only when Pro is installed and not running yet', () => {

@@ -19,6 +19,7 @@ import { execFile } from 'node:child_process';
 import type { Annotation } from '../types.js';
 import { isolatedEnv } from './agent-profile.js';
 import { locateClassName } from '../context/token-swap.js';
+import { designSkill } from '../config/design-skill.js';
 import { swapMatchesScope, formatHistoryFor } from '../bridge/augment.js';
 
 export interface QuickDecision { remove: string[]; add: string[]; needsAgent: boolean; reason?: string }
@@ -80,6 +81,9 @@ export function quickBlocker(a: Annotation, cwd: string, env: NodeJS.ProcessEnv 
   if (a.imageRef || a.imageRefs?.length) return 'tem imagem';
   if (!designerWords(a) && !a.styleData?.changes.length) return 'sem pedido';
   if (STRUCTURAL.test(designerWords(a) ?? '')) return 'pedido estrutural';
+  // The quick path has no tools: it can't use the team's design skill. Words go to the agent;
+  // exact panel values don't need the skill and stay quick
+  if (a.designerNote?.trim() && designSkill(cwd)) return 'skill do design system';
   if (!swapMatchesScope(a)) return 'escopo pede outro lugar';
   const site = locateClassName(a, cwd);
   return site.ok ? null : site.reason;

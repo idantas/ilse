@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { designSkill, listSkills, saveDesignSkill } from '../config/design-skill.js';
 import { resolveFrameUrl } from '../context/chunk-source.js';
 import { parsePropEdit, type PropEdit, type PropSource } from '../context/prop-swap.js';
 import { parseInsert } from '../context/insert-component.js';
@@ -20,6 +21,7 @@ import type { LiveFindings, Decision, TestAction, JourneyAction, TestRunOptions,
 import { getLocale } from '../i18n/index.js';
 import { locateSource, type SourceHit, type LocateQuery } from '../context/locate.js';
 import { sharedScope } from './augment.js';
+import { receiveScreenshot } from './screen.js';
 
 // Global WS event sequence — monotonic, independent of annotation sequence
 let wsEventSequence = 0;
@@ -483,6 +485,12 @@ function handleMessage(ws: WebSocket, msg: Record<string, unknown>, options: WsS
       break;
     }
 
+    case 'screenshot': {
+      // A picture the CLI asked for, for the agent to look at its own work (`screen.ts`)
+      receiveScreenshot(msg);
+      break;
+    }
+
     case 'logs': {
       const logs = options.getLogs?.();
       ws.send(JSON.stringify({ type: 'logs', json: logs?.json ?? null, markdown: logs?.markdown ?? '' }));
@@ -524,6 +532,14 @@ function handleMessage(ws: WebSocket, msg: Record<string, unknown>, options: WsS
       if (typeof msg.id !== 'string') break;
       const list = options.ignoreLook?.(msg.id, typeof msg.label === 'string' ? msg.label : '') ?? [];
       ws.send(JSON.stringify({ type: 'looks_ignored', list }));
+      break;
+    }
+
+    // Settings → Design system skill: the skills on disk and the one picked (`config/design-skill.ts`)
+    case 'design_skill': {
+      const cwd = process.cwd();
+      if (typeof msg.name === 'string' || msg.name === null) saveDesignSkill(cwd, msg.name === null || msg.name === '' ? null : msg.name as string);
+      ws.send(JSON.stringify({ type: 'design_skill', current: designSkill(cwd)?.name ?? null, skills: listSkills(cwd).map(({ name, scope, description }) => ({ name, scope, description })) }));
       break;
     }
 
@@ -755,6 +771,23 @@ export function broadcast(data: Record<string, unknown>) {
       client.send(msg);
     }
   }
+}
+
+/** Toolbar tabs connected now */
+export function connectedToolbars(): number {
+  let n = 0;
+  for (const client of clients) if (client.readyState === WebSocket.OPEN) n++;
+  return n;
+}
+
+/** Like `broadcast`, and says how many toolbar tabs got it (0 = nobody to ask) */
+export function sendToToolbars(data: Record<string, unknown>): number {
+  const msg = JSON.stringify(data);
+  let sent = 0;
+  for (const client of clients) {
+    if (client.readyState === WebSocket.OPEN) { client.send(msg); sent++; }
+  }
+  return sent;
 }
 
 export function stopServer(): Promise<void> {

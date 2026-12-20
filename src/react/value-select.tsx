@@ -10,7 +10,7 @@
 
 import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { radius, color, shadow, font } from './tokens.js';
+import { radius, color, shadow, font, ilse } from './tokens.js';
 import { t } from '../i18n/index.js';
 import { uiDocument, uiLayer, uiWindow } from './screens.js';
 import { PX_PER_STEP, startIndex, startScrub, stepsFor } from './scrub.js';
@@ -26,6 +26,9 @@ export function visibleWindow<T>(options: T[], currentIndex: number, size = VISI
   const start = Math.min(Math.max(currentIndex - Math.floor(size / 2), 0), options.length - size);
   return options.slice(start, start + size);
 }
+
+/** Above this many steps the ticks run together; the fill alone says where the value is */
+const MAX_TICKED_STEPS = 12;
 
 export function ValueSelect({ options, current, display, offToken, prefix, groupLabel, onPick, onCustom, compact, scrub }: {
   options: ValueOption[];
@@ -98,6 +101,9 @@ export function ValueSelect({ options, current, display, offToken, prefix, group
   // Where the value sits on its scale, drawn as a fill behind it
   // The first step (None, 0) is an empty track, the last a full one
   const filled = scrub && currentIndex >= 0 ? currentIndex / (options.length - 1) : 0;
+  // One tick per step, when the steps are few enough to tell apart (radius yes, a 30-step spacing scale no)
+  const steps = options.length - 1;
+  const ticks = scrub && steps > 1 && steps <= MAX_TICKED_STEPS ? Array.from({ length: steps - 1 }, (_, i) => (i + 1) / steps) : [];
 
   // Below the trigger, or above when there's no room
   const listHeight = Math.min((shown.length + 3) * 24 + 12, 320);
@@ -126,17 +132,22 @@ export function ValueSelect({ options, current, display, offToken, prefix, group
           <span aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
             <span style={{
               position: 'absolute', top: 0, bottom: 0, left: 0, width: `${filled * 100}%`,
-              backgroundColor: `color-mix(in srgb, ${color.mutedForeground} 16%, transparent)`,
+              backgroundColor: ilse.orangePale,
               transition: scrubbing ? 'none' : 'width 0.12s',
             }} />
-            {(hover || scrubbing) && (
-              <span style={{
-                position: 'absolute', top: 3, bottom: 3, width: 3, borderRadius: 2,
-                left: `calc(${filled * 100}% - 4px)`, backgroundColor: '#fff',
-                boxShadow: '0 0 0 0.5px rgba(0,0,0,0.25), 0 1px 2px rgba(0,0,0,0.2)',
-                transition: scrubbing ? 'none' : 'left 0.12s',
+            {ticks.map(at => (
+              <span key={at} style={{
+                position: 'absolute', top: 8, bottom: 8, width: 1, left: `${at * 100}%`,
+                backgroundColor: color.border,
               }} />
-            )}
+            ))}
+            <span style={{
+              position: 'absolute', top: 3, bottom: 3, borderRadius: 1,
+              width: hover || scrubbing ? 3 : 2,
+              left: `calc(${filled * 100}% - ${filled * (hover || scrubbing ? 3 : 2)}px)`,
+              backgroundColor: ilse.orange,
+              transition: scrubbing ? 'none' : 'left 0.12s, width 0.12s',
+            }} />
           </span>
         )}
         {prefix && <span style={{ position: 'relative', color: color.mutedForeground, flexShrink: 0, display: 'flex' }}>{prefix}</span>}

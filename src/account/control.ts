@@ -4,6 +4,7 @@
  * the email once connected — never the token or the license.
  */
 
+import { proLinks, temporaryAccess } from './access.js';
 import { loadAccount, readLicense } from './store.js';
 import { login, logout, type LoginOutcome } from './session.js';
 import type { LoginStart } from './client.js';
@@ -20,6 +21,8 @@ export interface AccountState {
   installing: boolean;
   /** That download didn't work: `ilse upgrade` tries again */
   installFailed: boolean;
+  /** The access had an end date (trial, crew) and it passed: Pro is off, and where to go from here */
+  ended: { until: string; buy: string; talk: string } | null;
 }
 
 export function createAccountControl({
@@ -52,7 +55,9 @@ export function createAccountControl({
 
   const state = (): AccountState => {
     const email = loadAccount()?.email ?? null;
-    return { email, pending, last, restartNeeded: !!email && installed && !proActive && !installing, installing, installFailed };
+    const access = email ? temporaryAccess() : null;
+    const ended = access?.ended ? { until: access.until, ...proLinks(locale()) } : null;
+    return { email, pending, last, restartNeeded: !!email && installed && !proActive && !installing && !ended, installing, installFailed, ended };
   };
   const push = () => broadcast(state());
 
