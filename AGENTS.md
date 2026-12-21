@@ -59,6 +59,7 @@ Run it on a real React app: start that app's dev server, then from the app's fol
 | `src/config/design-skill.ts` | Settings → Design system skill: the skills on disk and the picked one, told to the agent in every note |
 | `src/telemetry/journal.ts` | Session journal (toolbar → Settings → Logs) |
 | `src/react/toolbar.tsx` | The toolbar: capture, card, gestures, draft history, settings |
+| `src/react/whats-new.ts` | "What's new in 0.x": one line per version (`WHATS_NEW`, written at release), said once in the toolbar after an update; the CLI sends its version on connect |
 | `src/react/shortcuts.ts` | Keyboard shortcuts: the list behind Settings → Keyboard shortcuts and the tooltips, `I I`, typing guard |
 | `src/react/memory-panel.tsx` | Settings → Project memory: the design history (ledger) and, with Pro, test mode's memory |
 | `src/react/property-panel.tsx` | Property panel (`PROPS` lists the controls) |

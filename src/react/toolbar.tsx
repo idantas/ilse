@@ -74,6 +74,7 @@ import { t, detectLocale, setLocale, getLocale, toolActivity, type Locale, type 
 import { withShortcut, isTyping, doublePress, mod, SHORTCUT_GROUPS } from './shortcuts.js';
 import { playSound, soundsOn, setSoundsOn } from './sound.js';
 import { captureForAgent } from './screen-capture.js';
+import { WHATS_NEW, CHANGELOG_URL, SEEN_VERSION_KEY, markSeen, whatsNewFor } from './whats-new.js';
 
 // ── Clipboard fallback: format annotations as markdown ──────────────────────
 
@@ -1948,6 +1949,8 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
     } catch { return; }
     setProPitch(true);
   }, [proEndedUntil]);
+  // Updated since this browser last ran Ilse here: one short line, said once (`whats-new.ts`)
+  const [whatsNew, setWhatsNew] = useState<string | null>(null);
   const [offPage, setOffPage] = useState<{ changeSetId: string; files: string[]; routes: string[] } | null>(null);
   // The project's typecheck or tests still fail after the agent's repair turns
   const [checkFailed, setCheckFailed] = useState<{ changeSetId: string; problems: string[]; count: number } | null>(null);
@@ -2136,6 +2139,17 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
         if (msg.proAccount && typeof msg.proAccount === 'object') setProAccount(msg.proAccount as ProAccountState);
         if (msg.undo && typeof (msg.undo as { count?: unknown }).count === 'number') {
           setUndo(msg.undo as { count: number; label?: string });
+        }
+        if (typeof msg.version === 'string') {
+          const version = msg.version;
+          try {
+            // Ilse ran here before this key existed (other ilse-* keys): count it as an update from 0.0.0
+            const seen = localStorage.getItem(SEEN_VERSION_KEY)
+              ?? (Object.keys(localStorage).some((k) => k.startsWith('ilse-')) ? '0.0.0' : null);
+            // Seen only when closed (a reload or another notice on top doesn't lose it); a reconnect keeps it
+            if (!seen) markSeen(version);
+            else setWhatsNew((prev) => prev ?? whatsNewFor(version, seen));
+          } catch { /* no storage: nothing to compare, nothing said */ }
         }
         // Sync locale from CLI
         if (typeof msg.locale === 'string') {
@@ -7771,6 +7785,36 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
               </>}>
                 <strong style={{ display: 'block', fontWeight: 600 }}>{t(proEnded ? 'toolbar.proEnded.title' : 'toolbar.proPitch.title')}</strong>
                 {t(proEnded ? 'toolbar.proEnded.text' : 'toolbar.proPitch.text')}
+              </SpeechBubble>
+            </div>
+          );
+        })()}
+
+        {whatsNew && !proPitch && !stalePage && !pageError && !checkFailed && !offPage && !clipboardToast && (() => {
+          const above = isOpen && toolbarPos.y > 90;
+          const growsRight = toolbarPos.x < 250;
+          const edge = above
+            ? (growsRight ? { left: Math.max(12, toolbarPos.x) } : { right: Math.max(12, window.innerWidth - (toolbarPos.x + PILL_W)) })
+            : { left: window.innerWidth / 2 };
+          const lang = getLocale() === 'pt' ? 'pt' : 'en';
+          const title = t('toolbar.whatsNew.title', { version: whatsNew.replace(/\.0$/, '') });
+          return (
+            <div data-ilse-above=""
+              data-ilse-toolbar
+              role="dialog"
+              aria-label={title}
+              style={{
+                position: 'fixed', zIndex: 100000, ...edge,
+                ...(above ? { top: toolbarPos.y - 12, transform: 'translateY(-100%)' } : { bottom: 80, transform: 'translateX(-50%)' }),
+                maxWidth: 380,
+              }}
+            >
+              <SpeechBubble mode={toolbarMode} reaction="say" mascotSize={24} textStyle={floatingText()} actions={<>
+                <button style={speechButton(toolbarMode, true)} onClick={() => { window.open(CHANGELOG_URL[lang], '_blank', 'noopener'); markSeen(whatsNew); setWhatsNew(null); }}>{t('toolbar.whatsNew.more')}</button>
+                <button style={speechButton(toolbarMode, false)} onClick={() => { markSeen(whatsNew); setWhatsNew(null); }}>{t('toolbar.whatsNew.dismiss')}</button>
+              </>}>
+                <strong style={{ display: 'block', fontWeight: 600 }}>{title}</strong>
+                {WHATS_NEW[whatsNew]?.[lang]}
               </SpeechBubble>
             </div>
           );
