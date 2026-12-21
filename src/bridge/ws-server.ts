@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import { designSkill, listSkills, saveDesignSkill } from '../config/design-skill.js';
 import { resolveFrameUrl } from '../context/chunk-source.js';
 import { parsePropEdit, type PropEdit, type PropSource } from '../context/prop-swap.js';
@@ -16,12 +17,16 @@ import {
   getSession,
   nextSequence,
 } from './store.js';
+
 import type { Annotation } from '../types.js';
 import type { LiveFindings, Decision, TestAction, JourneyAction, TestRunOptions, TestGroup, ScreenSize } from '../pro/types.js';
 import { getLocale } from '../i18n/index.js';
 import { locateSource, type SourceHit, type LocateQuery } from '../context/locate.js';
 import { sharedScope } from './augment.js';
 import { receiveScreenshot } from './screen.js';
+
+// The toolbar says "what's new" once after an update (`src/react/whats-new.ts`)
+const ILSE_VERSION = (createRequire(import.meta.url)('../../package.json') as { version: string }).version;
 
 // Global WS event sequence — monotonic, independent of annotation sequence
 let wsEventSequence = 0;
@@ -221,6 +226,7 @@ export async function startServer(options: WsServerOptions = {}): Promise<WebSoc
     if (options.tokens?.length) connectPayload.tokens = options.tokens;
     if (options.libraries?.length) connectPayload.libraries = options.libraries;
     connectPayload.locale = getLocale();
+    connectPayload.version = ILSE_VERSION;
     // What this server knows about each annotation — the toolbar reconciles
     // anything it still shows as "sent" (reloaded page, restarted CLI).
     connectPayload.known = knownAnnotations(safeApplied(options));
