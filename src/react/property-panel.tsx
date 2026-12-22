@@ -67,6 +67,7 @@ const PROPS: PropSpec[] = [
   { key: 'position', label: 'Position', group: 'position', options: CSS_POSITIONS },
   { key: 'left',     label: 'X',        group: 'position' },
   { key: 'top',      label: 'Y',        group: 'position' },
+  { key: 'zIndex',   label: 'Z-index',  group: 'position', options: ['auto', '0', '10', '20', '30', '40', '50'] },
   { key: 'display',        label: 'Display',   group: 'layout', control: true },
   { key: 'flexDirection',  label: 'Direction', group: 'layout', control: true },
   { key: 'flexWrap',       label: 'Wrap',      group: 'layout', control: true },
@@ -1015,7 +1016,7 @@ export function PropertyPanel({ styles, targetId, textSelection, contextLabel, c
               <PropertyRow
                 key={spec.key}
                 spec={textFill && spec.key === 'color' ? { ...spec, label: 'Fill' } : spec}
-                current={BLUR_KEYS.has(spec.key) ? blurOf(display[spec.key]) : display[spec.key] ?? (EFFECT_KEYS.has(spec.key) ? 'none' : spec.key === 'position' ? 'static' : '0px')}
+                current={BLUR_KEYS.has(spec.key) ? blurOf(display[spec.key]) : display[spec.key] ?? (EFFECT_KEYS.has(spec.key) ? 'none' : spec.key === 'position' ? 'static' : spec.key === 'zIndex' ? 'auto' : '0px')}
                 edited={BLUR_KEYS.has(spec.key)
                   ? (spec.key in edits ? blurOf(edits[spec.key]) : undefined)
                   : edits[spec.key] ?? (spec.key === 'backgroundColor' ? edits.backgroundImage : undefined)}

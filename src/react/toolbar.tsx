@@ -5327,6 +5327,7 @@ export function IlseToolbar({ demoMode, demoEndpoint }: { demoMode?: boolean; de
     <>
       {/* ── Animation keyframes + contentEditable placeholder ── */}
       <style>{`
+        [data-ilse-toolbar] svg, [data-ilse-above] svg { max-width: none; } /* host resets like svg{max-width:100%} shrink icons to 0 */
         [data-ilse-toolbar] .ilse-hidden-scroll::-webkit-scrollbar { width: 0; height: 0; }
         [data-ilse-toolbar] .ilse-hidden-scroll { scrollbar-width: none; -ms-overflow-style: none; }
         [data-ilse-toolbar] .ilse-catalog-row:not([aria-current]):hover { background: ${color.muted}; }

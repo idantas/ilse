@@ -182,6 +182,12 @@ const FAMILIES: Record<string, Family> = {
     matches: c => /^opacity-/.test(c),
     fromValue: v => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= 1 ? `opacity-${Math.round(n * 100)}` : null; },
   },
+  // Tailwind's z scale only; another value goes to the agent
+  zIndex: {
+    prefix: 'z',
+    matches: c => /^-?z-(\d+|auto|\[.*\])$/.test(c),
+    fromValue: v => /^(auto|0|10|20|30|40|50)$/.test(v.trim()) ? `z-${v.trim()}` : null,
+  },
   // Layout — keywords, so every value has exactly one class
   display: {
     prefix: 'display',
