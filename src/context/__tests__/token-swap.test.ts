@@ -42,6 +42,9 @@ describe('classFor', () => {
     expect(classFor({ property: 'fontSize', from: '16px', to: '18px' })).toBe('text-lg');
     expect(classFor({ property: 'borderRadius', from: '8px', to: '12px' })).toBe('rounded-xl');
     expect(classFor({ property: 'textAlign', from: 'start', to: 'right' })).toBe('text-right');
+    expect(classFor({ property: 'zIndex', from: 'auto', to: '20' })).toBe('z-20');
+    expect(classFor({ property: 'zIndex', from: '10', to: 'auto' })).toBe('z-auto');
+    expect(classFor({ property: 'zIndex', from: 'auto', to: '7' })).toBeNull();
   });
 
   it('maps named tokens and refuses raw colours', () => {
